@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCity(cityId) {
+      return cityId in ['karachi', 'lahore', 'islamabad', 'peshawar', 'multan', 'hyderabad'];
+    }
+
+    function isValidVehicle(vehicleId) {
+      return vehicleId in ['rickshaw', 'chingchi', 'bus', 'bike', 'truck', 'thela'];
+    }
+
+    function isValidLanguage(code) {
+      return code in ['en', 'ur', 'sd', 'pa', 'ps', 'skr'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 24 &&
+             data.cash is int && data.cash >= 0 && data.cash <= 100000000 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 100000000 &&
+             (!('completedCount' in data) || (data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 100000)) &&
+             isValidVehicle(data.selectedVehicleId) &&
+             isValidCity(data.selectedCityId) &&
+             isValidLanguage(data.languageCode) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMissionRecord(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.missionKey is string && data.missionKey.size() >= 1 && data.missionKey.size() <= 64 &&
+             isValidCity(data.cityId) &&
+             data.bestTimeSec is int && data.bestTimeSec >= 1 && data.bestTimeSec <= 36000 &&
+             data.bestReward is int && data.bestReward >= 0 && data.bestReward <= 1000000 &&
+             data.playsCount is int && data.playsCount >= 1 && data.playsCount <= 100000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRacer(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.roomId is string && isValidId(data.roomId) &&
+             data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 24 &&
+             isValidVehicle(data.vehicleId) &&
+             isValidCity(data.cityId) &&
+             data.x is number && data.x >= -1000 && data.x <= 1000 &&
+             data.z is number && data.z >= -1000 && data.z <= 1000 &&
+             data.heading is number && data.heading >= -720 && data.heading <= 720 &&
+             data.speed is number && data.speed >= -200 && data.speed <= 300 &&
+             data.publicLobby is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'callsign', 'cash', 'xp',
+                         'selectedVehicleId', 'selectedCityId', 'languageCode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'cash', 'xp', 'completedCount',
+                         'selectedVehicleId', 'selectedCityId', 'languageCode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidUserProfile(incoming()) &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callsign', 'cash', 'xp', 'completedCount',
+                         'selectedVehicleId', 'selectedCityId', 'languageCode',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /missions/{missionId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(missionId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'missionKey', 'cityId',
+                           'bestTimeSec', 'bestReward', 'playsCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'missionKey', 'cityId',
+                           'bestTimeSec', 'bestReward', 'playsCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMissionRecord(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidMissionRecord(incoming()) &&
+                         isValidId(userId) &&
+                         isValidId(missionId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().missionKey == existing().missionKey &&
+                         incoming().cityId == existing().cityId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'bestTimeSec', 'bestReward', 'playsCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(missionId) && request.auth.uid == userId;
+      }
+    }
+
+    match /rooms/{roomId}/racers/{racerId} {
+      allow get: if isSignedIn() &&
+                    isValidId(roomId) &&
+                    isValidId(racerId) &&
+                    existing().roomId == roomId &&
+                    existing().publicLobby == true;
+
+      allow list: if isSignedIn() &&
+                     existing().roomId == roomId &&
+                     existing().publicLobby == true;
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidId(racerId) &&
+                       request.auth.uid == racerId &&
+                       incoming().roomId == roomId &&
+                       incoming().keys().hasAll([
+                         'userId', 'roomId', 'callsign', 'vehicleId', 'cityId',
+                         'x', 'z', 'heading', 'speed', 'publicLobby',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'roomId', 'callsign', 'vehicleId', 'cityId',
+                         'x', 'z', 'heading', 'speed', 'publicLobby',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRacer(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidRacer(incoming()) &&
+                       isValidId(roomId) &&
+                       isValidId(racerId) &&
+                       request.auth.uid == racerId &&
+                       incoming().userId == existing().userId &&
+                       incoming().roomId == existing().roomId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callsign', 'vehicleId', 'cityId',
+                         'x', 'z', 'heading', 'speed', 'publicLobby',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(roomId) && isValidId(racerId) && request.auth.uid == racerId;
+    }
+  }
+}

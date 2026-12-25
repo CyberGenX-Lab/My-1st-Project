@@ -1,0 +1,72 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, currency, XP, and game preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "callsign": { "type": "string", "description": "In-game driver display tag (1-24 chars)." },
+        "cash": { "type": "integer", "description": "Earned PKR cash balance." },
+        "xp": { "type": "integer", "description": "Driver experience points." },
+        "completedCount": { "type": "integer", "description": "Total missions completed." },
+        "selectedVehicleId": { "type": "string", "enum": ["rickshaw", "chingchi", "bus", "bike", "truck", "thela"] },
+        "selectedCityId": { "type": "string", "enum": ["karachi", "lahore", "islamabad", "peshawar", "multan", "hyderabad"] },
+        "languageCode": { "type": "string", "enum": ["en", "ur", "sd", "pa", "ps", "skr"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "callsign", "cash", "xp", "selectedVehicleId", "selectedCityId", "languageCode", "createdAt", "updatedAt"]
+    },
+    "MissionRecord": {
+      "title": "MissionRecord",
+      "description": "Best completion record for a Pakistan city mission.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "missionKey": { "type": "string" },
+        "cityId": { "type": "string", "enum": ["karachi", "lahore", "islamabad", "peshawar", "multan", "hyderabad"] },
+        "bestTimeSec": { "type": "integer" },
+        "bestReward": { "type": "integer" },
+        "playsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "missionKey", "cityId", "bestTimeSec", "bestReward", "playsCount", "createdAt", "updatedAt"]
+    },
+    "MultiplayerRacer": {
+      "title": "MultiplayerRacer",
+      "description": "Live vehicle telemetry for a player in a public city lobby (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "callsign": { "type": "string" },
+        "vehicleId": { "type": "string", "enum": ["rickshaw", "chingchi", "bus", "bike", "truck", "thela"] },
+        "cityId": { "type": "string", "enum": ["karachi", "lahore", "islamabad", "peshawar", "multan", "hyderabad"] },
+        "x": { "type": "number" },
+        "z": { "type": "number" },
+        "heading": { "type": "number" },
+        "speed": { "type": "number" },
+        "publicLobby": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client submits FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "roomId", "callsign", "vehicleId", "cityId", "x", "z", "heading", "speed", "publicLobby", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user isolated player profile and progress."
+    },
+    "/users/{userId}/missions/{missionId}": {
+      "schema": { "$ref": "#/entities/MissionRecord" },
+      "description": "Per-user mission completion logs."
+    },
+    "/rooms/{roomId}/racers/{racerId}": {
+      "schema": { "$ref": "#/entities/MultiplayerRacer" },
+      "description": "Public real-time multiplayer vehicle state per city lobby."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "PakStreet",
+  "description": "Open-world 3D driving game across cities of Pakistan with iconic desi vehicles, dynamic day-night cycle, missions, Pakistani radio, multiplayer, and 6 regional languages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
